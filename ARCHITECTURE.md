@@ -380,7 +380,7 @@ vector = get_embedding(
 
 `UnifiedAiClient` lives at `../UnifiedAiClient` (editable install in dev,
 pinned Git tag in prod). It handles retry logic, provider dispatch, and
-Gemini file cleanup automatically.
+Gemini and Anthropic file cleanup automatically.
 
 ---
 

@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- UnifiedAiClient is pinned to v0.10.0. With `thinking: false` it now asks each model for its
+  lowest reasoning level, instead of a value that some providers (GPT-6, Mistral Large 4, Grok)
+  refused, and on Anthropic it uploads image attachments once through the Files API.
+
 ## [0.3.1] - 2026-11-12
 
 ### Fixed
