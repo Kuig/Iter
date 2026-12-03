@@ -124,7 +124,7 @@ def _file_picker(label: str, key: str, dialogs: tuple[str, ...] = ("open",), hel
     return st.session_state.get(key, "")
 
 
-@st.cache_data(show_spinner=False)
+@st.cache_data(show_spinner="Looking for available providers...", show_time=True, max_entries=2)
 def _available_providers(embeddings: bool) -> list[str]:
     """Names of the providers that can be used now: local servers that answer,
     cloud providers with a key.
@@ -135,7 +135,7 @@ def _available_providers(embeddings: bool) -> list[str]:
     return [p.name for p in list_providers() if p.supports_embeddings or not embeddings]
 
 
-@st.cache_data(show_spinner=False)
+@st.cache_data(show_spinner="Listing the models...", show_time=True, max_entries=32)
 def _available_models(provider: str, embeddings: bool) -> tuple[list[str], str]:
     """Model ids offered by a provider, and the error if they could not be listed.
 
@@ -449,7 +449,10 @@ with st.sidebar:
     st.toggle(
         "Thinking / reasoning mode",
         key="thinking",
-        help="Enable extended thinking where the provider supports it (e.g. Claude 3.7, Gemini 2.5).",
+        help=(
+            "On: ask for more reasoning than the model's default, where the provider supports it. "
+            "Off: ask for the lowest level the model accepts; some models always reason."
+        ),
     )
 
     st.number_input(
