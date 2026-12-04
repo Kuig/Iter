@@ -367,6 +367,8 @@ response = call_ai(
     messages=...,        # optional context injection
     file_path=...,       # the image file, for image nodes
     temperature=config.temperature,
+    thinking=config.thinking,
+    spare_gpu=config.spare_gpu,
 )
 
 # Embedding for cosine similarity
@@ -375,8 +377,14 @@ vector = get_embedding(
     model=config.embedding_model,
     text=node.content,
     file_path=...,       # the image file, for the original side of an image node
+    spare_gpu=config.spare_gpu,
 )
 ```
+
+`spare_gpu` is passed with every call, embedding and warm-up, and never registered with
+`configure_provider()`: whether a model is already loaded, and where, changes between calls,
+and UnifiedAiClient reads it from the server before each attempt. `response.spare_gpu` says
+what it did, and the log names the outcomes worth explaining (`cpu`, `reuse`).
 
 `UnifiedAiClient` lives at `../UnifiedAiClient` (editable install in dev,
 pinned Git tag in prod). It handles retry logic, provider dispatch, and
@@ -430,6 +438,7 @@ call may write there. Library callers that handle their own output can select
 │    Timeout,        │                                              │
 │    context size,   │                                              │
 │    keep alive      │                                              │
+│    Spare GPU [✓]   │                                              │
 │                    │  ▸ Phase 2 - Node Processing (expander)      │
 │  📂 Presets        │    [text area for node_prompt]               │
 │    System prompt   │    node mode: ◉ Paragraph ○ Section ○ File   │

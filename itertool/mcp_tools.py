@@ -13,7 +13,7 @@ if TYPE_CHECKING:
     from mcp.server.fastmcp import FastMCP
 
 
-def _build_config(config_file: str | None) -> AppConfig:
+def _build_config(config_file: str | None, spare_gpu: bool | None = None) -> AppConfig:
     """Load the application configuration and report which file was used.
 
     An MCP server inherits the working directory of its client, so a config
@@ -22,6 +22,7 @@ def _build_config(config_file: str | None) -> AppConfig:
 
     Args:
         config_file: Explicit path to a config.json, or None to search.
+        spare_gpu: Overrides the configuration's spare_gpu when not None.
 
     Returns:
         The loaded AppConfig.
@@ -34,7 +35,10 @@ def _build_config(config_file: str | None) -> AppConfig:
             f"No configuration found at {path}; falling back to built-in defaults. "
             f"Pass config_file to select one explicitly."
         )
-    return AppConfig.load(path)
+    config = AppConfig.load(path)
+    if spare_gpu is not None:
+        config.spare_gpu = spare_gpu
+    return config
 
 
 def _build_preset(
@@ -114,6 +118,7 @@ def register_tools(mcp: FastMCP) -> None:
         preset_file: str | None = None,
         context_file: str | None = None,
         on_mismatch: str | None = None,
+        spare_gpu: bool | None = None,
     ) -> str:
         """Process a Markdown file, or a folder of Markdown files, node by node using Iter.
 
@@ -140,12 +145,17 @@ def register_tools(mcp: FastMCP) -> None:
             on_mismatch: Only needed after this tool reported a progress file
                 from a different run: 'continue' keeps its saved results,
                 'restart' discards them.
+            spare_gpu: True when the caller is a model running on the same
+                local Ollama server: a model already loaded is used where it
+                is, one that is not loads on the CPU instead of evicting the
+                caller's model from the GPU. None uses spare_gpu from the
+                configuration.
 
         Returns:
             Processed text (if output_path is None) or a completion message.
         """
         try:
-            config = _build_config(config_file)
+            config = _build_config(config_file, spare_gpu)
             config.apply_to_client()
             preset = _build_preset(
                 preset_file,
@@ -184,6 +194,7 @@ def register_tools(mcp: FastMCP) -> None:
         preset_file: str | None = None,
         context_file: str | None = None,
         on_mismatch: str | None = None,
+        spare_gpu: bool | None = None,
     ) -> str:
         """Process a Markdown text string node by node using Iter.
 
@@ -207,12 +218,17 @@ def register_tools(mcp: FastMCP) -> None:
             on_mismatch: Only needed after this tool reported a progress file
                 from a different run: 'continue' keeps its saved results,
                 'restart' discards them.
+            spare_gpu: True when the caller is a model running on the same
+                local Ollama server: a model already loaded is used where it
+                is, one that is not loads on the CPU instead of evicting the
+                caller's model from the GPU. None uses spare_gpu from the
+                configuration.
 
         Returns:
             Processed text (if output_path is None) or a completion message.
         """
         try:
-            config = _build_config(config_file)
+            config = _build_config(config_file, spare_gpu)
             config.apply_to_client()
             preset = _build_preset(
                 preset_file,

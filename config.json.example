@@ -7,5 +7,6 @@
   "thinking": false,
   "timeout": 600,
   "context_size": null,
-  "keep_alive_minutes": 20
+  "keep_alive_minutes": 20,
+  "spare_gpu": false
 }

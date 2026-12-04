@@ -9,6 +9,7 @@ import tempfile
 import unittest
 from dataclasses import replace
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import itertool.images as images
@@ -153,6 +154,28 @@ class TestCallTiming(unittest.TestCase):
         with_tokens = processor._reply_stats(10, processor._AiReply("abc", 1.0, 7, 3))
         self.assertNotIn("tokens", without)
         self.assertIn("tokens in/out: 7/3", with_tokens)
+
+
+class TestSpareGpu(unittest.TestCase):
+    """spare_gpu travels with every AI call and embedding, and its outcome reaches the log."""
+
+    def test_call_and_embedding_carry_the_setting(self):
+        response = SimpleNamespace(text="ok", input_tokens=0, output_tokens=0, spare_gpu="cpu")
+        config = AppConfig(spare_gpu=True)
+        with patch.object(processor, "call_ai", return_value=response) as call, \
+                patch.object(processor, "_get_embedding_vec", return_value=[1.0]) as embed:
+            reply = processor._call_ai("p", config, Preset())
+            processor._get_embedding("t", config)
+        self.assertIs(call.call_args.kwargs["spare_gpu"], True)
+        self.assertIs(embed.call_args.kwargs["spare_gpu"], True)
+        self.assertEqual(reply.spare_gpu, "cpu")
+
+    def test_only_the_outcomes_worth_explaining_are_logged(self):
+        def stats(outcome):
+            return processor._reply_stats(10, processor._AiReply("abc", 1.0, spare_gpu=outcome))
+        self.assertIn("on the CPU", stats("cpu"))
+        self.assertIn("already loaded", stats("reuse"))
+        self.assertEqual(stats("load"), stats(None))
 
 
 class TestSimilarity(unittest.TestCase):

@@ -178,6 +178,21 @@ class TestApplyToClient(unittest.TestCase):
         self.assertIn("context_size", self.configured[-1][1])
         self.assertIsNone(self.configured[-1][1]["context_size"])
 
+    def test_warm_up_spares_the_gpu_when_asked(self):
+        kwargs: list[dict] = []
+        config_module.warm_up = lambda provider, model, **kw: kwargs.append(kw) or True
+        AppConfig(spare_gpu=True).apply_to_client()
+        self.assertEqual(kwargs, [{"spare_gpu": True}])
+
+    def test_changed_spare_gpu_warms_up_again(self):
+        AppConfig().apply_to_client()
+        AppConfig(spare_gpu=True).apply_to_client()
+        self.assertEqual(len(self.warmed), 2)
+
+    def test_spare_gpu_is_never_registered(self):
+        AppConfig(spare_gpu=True).apply_to_client()
+        self.assertNotIn("spare_gpu", self._registered()["ollama"])
+
     def test_failed_warm_up_warns_instead_of_raising(self):
         self.warm_up_result = False
         AppConfig().apply_to_client()

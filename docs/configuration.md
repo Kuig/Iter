@@ -16,7 +16,8 @@ the templates. See [ARCHITECTURE.md](../ARCHITECTURE.md) for why paths resolve t
   "thinking": false,
   "timeout": 600,
   "context_size": null,
-  "keep_alive_minutes": 20
+  "keep_alive_minutes": 20,
+  "spare_gpu": false
 }
 ```
 
@@ -45,8 +46,29 @@ Loaded from `config.json`. Holds the **model settings** that are not saved in pr
 | `timeout` | `600` | Timeout in seconds for each attempt of an AI call. Failed attempts are retried by UnifiedAiClient, so one call can take several times this long |
 | `context_size` | `null` | Ollama context window (`num_ctx`). `null` leaves the model default |
 | `keep_alive_minutes` | `20` | How long Ollama keeps the model loaded once idle. `-1` keeps it forever, `0` unloads it after each request |
+| `spare_gpu` | `false` | Leave the local GPU to the models already on it. See [Sharing the GPU with a calling model](#sharing-the-gpu-with-a-calling-model) |
 
 Ollama is always reached at the UnifiedAiClient default address, `http://localhost:11434`.
+
+## Sharing the GPU with a calling model
+
+Iter may be started by a model that runs on the same Ollama server, through the MCP tools
+or by an agent running `iter run`. Loading Iter's own model on the GPU can then evict the
+caller's model, which has to reload, or exhaust the VRAM. With `spare_gpu` on, every AI
+call, every embedding and the warm-up check what the server holds before they are sent:
+
+- A model already in memory, on the GPU or the CPU, is used where it is and as it is: its
+  own context window wins over `context_size`, and its residency over `keep_alive_minutes`.
+  Asking for the caller's own model therefore shares it instead of reloading it.
+- A model that is not in memory loads on the CPU while another model holds GPU memory,
+  and normally when the GPU is free. A run on the CPU is much slower; the log marks each
+  such call with "on the CPU, to spare the GPU".
+
+Cloud providers are unaffected, since nothing loads on this machine. LM Studio and llama.cpp
+cannot steer where a model loads, so a run with `spare_gpu` on refuses them before sending
+anything; the GUI warns when one of them is selected. The `run` command overrides the
+setting for one run with `--gpu-policy spare` or `--gpu-policy normal`, and the MCP tools
+with their `spare_gpu` argument.
 
 ## Saving from the GUI
 
@@ -65,6 +87,8 @@ Provider settings are registered with UnifiedAiClient by `AppConfig.apply_to_cli
 which each interface calls when its settings become effective: at startup for the CLI and
 the MCP tools, and on each Run for the GUI, where the user can change them between runs.
 The timeout is registered with both the generation and the embedding provider, and the
-generation model is then warmed up. A failed warm-up is reported as a warning; the first AI
+generation model is then warmed up, sparing the GPU when `spare_gpu` asks it to. `spare_gpu`
+itself is never registered: it travels with each call, because the state of the GPU
+changes from one call to the next. A failed warm-up is reported as a warning; the first AI
 call reports the actual error. The call is idempotent, so an unchanged run re-registers
 nothing and skips the warm-up.

@@ -7,9 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `spare_gpu` in `config.json` (default `false`) leaves the local GPU to the models already on
+  it, for a run started by a model on the same Ollama server. Every AI call, embedding and
+  warm-up then uses a model already in memory where it is, and loads one that is not on the CPU
+  while another model holds the GPU. The GUI has a **Spare the GPU** toggle, which warns when the
+  selected provider cannot honour it (LM Studio, llama.cpp); `iter run` takes
+  `--gpu-policy spare|normal` and the MCP tools a `spare_gpu` argument, both overriding the
+  configuration only when given. The log marks the calls that ran on the CPU or on a model
+  already loaded.
+
 ### Changed
 
-- UnifiedAiClient is pinned to v0.10.0. With `thinking: false` it now asks each model for its
+- UnifiedAiClient is pinned to v0.12.0. With `thinking: false` it now asks each model for its
   lowest reasoning level, instead of a value that some providers (GPT-6, Mistral Large 4, Grok)
   refused, and on Anthropic it uploads image attachments once through the Files API.
 - The GUI help for **Thinking / reasoning mode** describes what each position asks of the model,

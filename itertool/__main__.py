@@ -49,6 +49,8 @@ def cmd_run(args: argparse.Namespace) -> None:
     """
     try:
         config = AppConfig.load()
+        if args.gpu_policy:
+            config.spare_gpu = args.gpu_policy == "spare"
         config.apply_to_client()
 
         if args.preset:
@@ -164,6 +166,16 @@ def build_parser() -> argparse.ArgumentParser:
     p_run.add_argument("--preprocessing-prompt", default=None, help="Preprocessing prompt text.")
     p_run.add_argument("--node-prompt", default=None, help="Node prompt text.")
     p_run.add_argument("--postprocessing-prompt", default=None, help="Postprocessing prompt text.")
+    p_run.add_argument(
+        "--gpu-policy",
+        choices=["spare", "normal"],
+        default=None,
+        help=(
+            "'spare' leaves the local GPU to the models already on it: a model already loaded is "
+            "used where it is, one that is not loads on the CPU while another model holds the GPU. "
+            "'normal' loads as usual. Default: spare_gpu in config.json."
+        ),
+    )
     p_run.set_defaults(func=cmd_run)
 
     p_mcp = subparsers.add_parser("mcp", help="Start the MCP server on stdio.")

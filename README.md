@@ -52,7 +52,10 @@ iter run --input chapters --output chapters_it --preset "Translate to it-IT" --c
 [reference context](#reference-context) file. Without `--output`, the output is
 `<name>_processed<ext>` next to a file; for a folder, `<folder>_processed` beside it in the mirror
 layout, or `<folder>_processed.md` in the merged layout. `--node-mode` accepts `paragraph`,
-`section` and `file`.
+`section` and `file`. `--gpu-policy spare` leaves the local GPU to the models already on it, for
+a run started by a model on the same Ollama server, and `--gpu-policy normal` loads as usual;
+without it, `spare_gpu` in `config.json` decides
+([Sharing the GPU with a calling model](docs/configuration.md#sharing-the-gpu-with-a-calling-model)).
 
 ### MCP Server
 
@@ -61,7 +64,9 @@ iter mcp
 ```
 
 Two tools: `iter_process_path` takes a file or a folder, `iter_process_text` a Markdown string.
-Both take an optional `context_file`.
+Both take an optional `context_file`, and an optional `spare_gpu` that a caller running on the
+same Ollama server sets to keep its own model on the GPU; when it is left out, `config.json`
+decides.
 
 ### Python Library
 

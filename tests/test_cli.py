@@ -44,10 +44,10 @@ class TestRunCommand(unittest.TestCase):
     def tearDown(self):
         os.chdir(self._cwd)
 
-    def _run_kwargs(self, *argv: str) -> dict:
+    def _run_kwargs(self, *argv: str, config: AppConfig | None = None) -> dict:
         args = build_parser().parse_args(["run", *argv])
         with patch("itertool.__main__.run_iter") as run_iter, \
-                patch.object(AppConfig, "load", return_value=AppConfig()), \
+                patch.object(AppConfig, "load", return_value=config or AppConfig()), \
                 patch.object(AppConfig, "apply_to_client"):
             args.func(args)
         return run_iter.call_args.kwargs
@@ -72,6 +72,21 @@ class TestRunCommand(unittest.TestCase):
     def test_file_node_mode_is_accepted(self):
         kwargs = self._run_kwargs("--input", "docs", "--node-mode", "file")
         self.assertEqual(kwargs["preset"].node_mode, "file")
+
+    def test_gpu_policy_overrides_the_config_both_ways(self):
+        spare = self._run_kwargs("--input", "docs", "--gpu-policy", "spare")
+        normal = self._run_kwargs("--input", "docs", "--gpu-policy", "normal",
+                                  config=AppConfig(spare_gpu=True))
+        self.assertTrue(spare["config"].spare_gpu)
+        self.assertFalse(normal["config"].spare_gpu)
+
+    def test_without_gpu_policy_the_config_value_stays(self):
+        kwargs = self._run_kwargs("--input", "docs", config=AppConfig(spare_gpu=True))
+        self.assertTrue(kwargs["config"].spare_gpu)
+
+    def test_unknown_gpu_policy_is_rejected(self):
+        with self.assertRaises(SystemExit), patch("sys.stderr"):
+            build_parser().parse_args(["run", "--input", "docs", "--gpu-policy", "cpu"])
 
 
 if __name__ == "__main__":

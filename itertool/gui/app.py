@@ -11,7 +11,7 @@ sys.path.insert(0, str(_PKG_ROOT))
 
 import streamlit as st
 
-from unified_ai_client import list_models, list_providers, silence_sdks
+from unified_ai_client import ProviderInfo, list_models, list_providers, silence_sdks
 
 import itertool.logger as logger
 from itertool.checkpoint import CheckpointMismatchError
@@ -124,15 +124,33 @@ def _file_picker(label: str, key: str, dialogs: tuple[str, ...] = ("open",), hel
     return st.session_state.get(key, "")
 
 
-@st.cache_data(show_spinner="Looking for available providers...", show_time=True, max_entries=2)
+@st.cache_data(show_spinner="Looking for available providers...", show_time=True, max_entries=1)
+def _provider_infos() -> list[ProviderInfo]:
+    """The providers that can be used now: local servers that answer, cloud
+    providers with a key."""
+    return list_providers()
+
+
 def _available_providers(embeddings: bool) -> list[str]:
-    """Names of the providers that can be used now: local servers that answer,
-    cloud providers with a key.
+    """Names of the providers that can be used now.
 
     Args:
         embeddings: If True, only the providers that support embeddings.
     """
-    return [p.name for p in list_providers() if p.supports_embeddings or not embeddings]
+    return [p.name for p in _provider_infos() if p.capabilities.embeddings or not embeddings]
+
+
+def _providers_refusing_spare_gpu(providers: list[str]) -> list[str]:
+    """Those of the given providers that would refuse spare_gpu.
+
+    A provider that is not available now is left out: what it accepts is
+    unknown, and the provider picker already warns about it.
+
+    Args:
+        providers: Provider names, in the order to report them.
+    """
+    refusing = {p.name for p in _provider_infos() if not p.capabilities.spare_gpu}
+    return [name for name in dict.fromkeys(providers) if name in refusing]
 
 
 @st.cache_data(show_spinner="Listing the models...", show_time=True, max_entries=32)
@@ -242,6 +260,7 @@ def _init_state() -> None:
         # 0 is the widget's way of saying "leave the model default" (None).
         "context_size": cfg.context_size or 0,
         "keep_alive_minutes": cfg.keep_alive_minutes,
+        "spare_gpu": cfg.spare_gpu,
         # Preset fields (bound directly to widget keys)
         "system_prompt": (
             "You are a professional editor. "
@@ -386,6 +405,7 @@ def _state_to_config() -> AppConfig:
         timeout=st.session_state.timeout,
         context_size=st.session_state.context_size or None,
         keep_alive_minutes=st.session_state.keep_alive_minutes,
+        spare_gpu=st.session_state.spare_gpu,
     )
 
 
@@ -427,7 +447,7 @@ with st.sidebar:
     _model_picker("Embedding model", "embedding_model", st.session_state.embedding_provider, embeddings=True)
 
     if st.button("🔄 Refresh providers and models", use_container_width=True, key="btn_refresh_models"):
-        _available_providers.clear()
+        _provider_infos.clear()
         _available_models.clear()
         st.rerun()
 
@@ -479,6 +499,24 @@ with st.sidebar:
         help="How long Ollama keeps the model loaded once idle. "
              "-1 keeps it loaded forever, 0 unloads it after each request.",
     )
+
+    st.toggle(
+        "Spare the GPU",
+        key="spare_gpu",
+        help=(
+            "For a run started by a model on the same Ollama server. On: a model already loaded "
+            "is used where it is, one that is not loads on the CPU (much slower) while another "
+            "model holds the GPU, so the caller's model is not evicted. Cloud providers are "
+            "unaffected; LM Studio and llama.cpp refuse it."
+        ),
+    )
+    if st.session_state.spare_gpu:
+        used = [st.session_state.provider]
+        if st.session_state.compute_similarity:
+            used.append(st.session_state.embedding_provider)
+        for name in _providers_refusing_spare_gpu(used):
+            st.warning(f"'{name}' cannot keep a model off the GPU: the run would fail. "
+                       f"Turn off Spare the GPU or pick another provider.")
 
     if st.button("💾 Save as default", use_container_width=True, key="btn_save_config"):
         try:

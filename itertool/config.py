@@ -70,6 +70,12 @@ class AppConfig:
             model default in place.
         keep_alive_minutes: How long Ollama keeps the model loaded once idle.
             -1 keeps it forever, 0 unloads it after each request.
+        spare_gpu: If True, leave the local GPU to the models already on it,
+            for a run started by a model on the same Ollama server. Passed with
+            every AI call, embedding and warm-up, never registered: a model
+            already in memory is used where it is, one that is not loads on the
+            CPU while another model holds the GPU. A local provider that cannot
+            steer where a model loads refuses the call.
     """
 
     provider: str = "ollama"
@@ -81,6 +87,7 @@ class AppConfig:
     timeout: int = 600
     context_size: int | None = None
     keep_alive_minutes: int = 20
+    spare_gpu: bool = False
 
     @classmethod
     def load(cls, path: str | Path | None = None) -> AppConfig:
@@ -113,6 +120,7 @@ class AppConfig:
         Registers the timeout with every provider in use (generation and
         embedding), plus keep_alive and context_size with Ollama, then warms up
         the generation model so the first node does not pay the load latency.
+        The warm-up spares the GPU when spare_gpu asks it to, like every call.
         A failed warm-up is logged, not raised: the first real call reports
         the actual error.
 
@@ -128,6 +136,7 @@ class AppConfig:
             self.timeout,
             self.context_size,
             self.keep_alive_minutes,
+            self.spare_gpu,
         )
         if settings == _applied_settings:
             return
@@ -145,7 +154,7 @@ class AppConfig:
             else:
                 configure_provider(provider, timeout=self.timeout)
 
-        if not warm_up(self.provider, self.model_name):
+        if not warm_up(self.provider, self.model_name, spare_gpu=self.spare_gpu):
             logger.log_warning(
                 f"Warm-up of {self.provider}/{self.model_name} failed; "
                 f"the first AI call will report the error."

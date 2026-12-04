@@ -61,6 +61,22 @@ class TestTools(unittest.TestCase):
         self.assertEqual(kwargs["input_text"], "Alpha.")
         self.assertEqual(kwargs["context_file"], "g.md")
 
+    def test_spare_gpu_overrides_the_config_only_when_given(self):
+        for given, configured, expected in ((None, True, True), (True, False, True), (False, True, False)):
+            with self.subTest(given=given, configured=configured), \
+                    patch.object(mcp_tools.AppConfig, "load", return_value=AppConfig(spare_gpu=configured)):
+                self.assertIs(mcp_tools._build_config(None, given).spare_gpu, expected)
+
+    def test_both_tools_pass_spare_gpu_on(self):
+        for name, arguments in (("iter_process_path", {"input_path": "docs"}),
+                                ("iter_process_text", {"text": "Alpha."})):
+            with self.subTest(name=name), \
+                    patch.object(mcp_tools, "run_iter", return_value=ProcessingResult(results="R")), \
+                    patch.object(mcp_tools, "_build_config", return_value=AppConfig()) as build, \
+                    patch.object(AppConfig, "apply_to_client"):
+                self.mcp.tools[name](node_prompt="p", spare_gpu=True, **arguments)
+            self.assertEqual(build.call_args.args, (None, True))
+
     def test_completion_message_names_the_input(self):
         reply, _ = self._call("iter_process_path", input_path="docs", output_path="out", node_prompt="p")
         self.assertEqual(reply, "Done: docs processed to out.")

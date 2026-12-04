@@ -57,12 +57,15 @@ class _AiReply:
         elapsed: Wall-clock seconds of the call, retries included.
         input_tokens: Prompt tokens reported by the provider (0 if unknown).
         output_tokens: Response tokens reported by the provider (0 if unknown).
+        spare_gpu: What sparing the GPU did on the answering attempt ('reuse',
+            'cpu', 'load', 'remote', 'delegated'), or None when it was not asked.
     """
 
     text: str
     elapsed: float
     input_tokens: int = 0
     output_tokens: int = 0
+    spare_gpu: str | None = None
 
 
 @dataclass
@@ -88,11 +91,23 @@ def _format_duration(seconds: float) -> str:
     return f"{minutes} min {secs:02d} s"
 
 
+_SPARE_GPU_NOTES = {
+    "cpu": "on the CPU, to spare the GPU",
+    "reuse": "on the model already loaded",
+}
+"""How the log names the sparing outcomes worth explaining: a slow call run
+on the CPU, and a call served by a model another process loaded. The other
+outcomes ran the way they would have without sparing, and are not named."""
+
+
 def _reply_stats(input_chars: int, reply: _AiReply) -> str:
-    """Summarise one AI call for the log: sizes, duration and, if known, tokens."""
+    """Summarise one AI call for the log: sizes, duration, tokens and placement, when known."""
     stats = f"in: {input_chars}, out: {len(reply.text)} chars, {_format_duration(reply.elapsed)}"
     if reply.input_tokens or reply.output_tokens:
         stats += f", tokens in/out: {reply.input_tokens}/{reply.output_tokens}"
+    note = _SPARE_GPU_NOTES.get(reply.spare_gpu or "")
+    if note:
+        stats += f", {note}"
     return stats
 
 
@@ -108,13 +123,15 @@ def _call_ai(
 
     Args:
         prompt: User prompt text.
-        config: Application configuration (provider, model, temperature, thinking).
+        config: Application configuration (provider, model, temperature,
+            thinking, spare_gpu).
         preset: Active preset (provides system_prompt).
         messages: Optional prior conversation history for context injection.
         file_path: Optional file attached to the prompt (an image node's file).
 
     Returns:
-        The cleaned response, its duration and the reported token counts.
+        The cleaned response, its duration, the reported token counts and
+        what sparing the GPU did.
     """
     system_prompt = preset.system_prompt or None
     start = time.perf_counter()
@@ -127,12 +144,14 @@ def _call_ai(
         file_path=str(file_path) if file_path else None,
         temperature=config.temperature,
         thinking=config.thinking,
+        spare_gpu=config.spare_gpu,
     )
     return _AiReply(
         text=clean_ai_response(response.text),
         elapsed=time.perf_counter() - start,
         input_tokens=response.input_tokens,
         output_tokens=response.output_tokens,
+        spare_gpu=response.spare_gpu,
     )
 
 
@@ -162,7 +181,8 @@ def _get_embedding(text: str, config: AppConfig, file_path: Path | None = None) 
 
     Args:
         text: Text to embed.
-        config: Application configuration (reads embedding_provider and embedding_model).
+        config: Application configuration (reads embedding_provider,
+            embedding_model and spare_gpu).
         file_path: Optional file embedded together with the text into one
             vector; needs a multimodal embedding model.
 
@@ -177,6 +197,7 @@ def _get_embedding(text: str, config: AppConfig, file_path: Path | None = None) 
         model=config.embedding_model,
         text=text,
         file_path=str(file_path) if file_path else None,
+        spare_gpu=config.spare_gpu,
     )
 
 
