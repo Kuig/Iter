@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- UnifiedAiClient is pinned to v0.12.1. With `spare_gpu` on Ollama, a call that finds the model
+  Iter loaded itself (by the warm-up, or by an earlier node) now reuses it with the load options
+  it was loaded with, instead of reloading it onto the GPU beside the caller's model. An Ollama
+  embedding input that fits the context but not the batch is now reported as an over-long input.
+
 ## [0.4.0] - 2026-12-04
 
 ### Added
